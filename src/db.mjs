@@ -266,7 +266,7 @@ export async function consumeAuthLimit(key,max=8){
   return result.rows[0].count<=max;
 }
 export async function clearAuthLimit(key){if(key)await query('DELETE FROM auth_rate_limits WHERE key=$1',[key]);}
-const eventActions=new Set(['password_sign_in','passkey_sign_in','email_code_sign_in','email_code_linked','email_code_removed','sign_in_failed','password_reset','passkey_added','passkey_removed','website_created','member_created','owner_check_failed']);
+const eventActions=new Set(['auth0_sign_in','password_sign_in','passkey_sign_in','email_code_sign_in','email_code_linked','email_code_removed','sign_in_failed','password_reset','passkey_added','passkey_removed','website_created','member_created','owner_check_failed']);
 export async function recordSecurityEvent(userId,action){
   if(!eventActions.has(action))throw new Error('Unknown security event');
   await query("DELETE FROM security_events WHERE created_at<NOW()-interval '30 days'");

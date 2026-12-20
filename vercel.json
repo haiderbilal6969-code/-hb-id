@@ -6,5 +6,10 @@
   "fluid": true,
   "regions": [
     "pdx1"
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/auth0-portal": false
+    }
+  }
 }

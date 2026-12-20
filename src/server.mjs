@@ -1,3 +1,4 @@
+import {installAuth0} from './auth0.mjs';
 import express from 'express';
 import helmet from 'helmet';
 import {createHmac} from 'node:crypto';
@@ -76,7 +77,7 @@ app.use(['/portal','/interaction'],express.json({limit:'64kb'}));
 app.use(express.static(new URL('../public/',import.meta.url).pathname,{fallthrough:true,maxAge:'1h'}));
 const secureCookie=issuerUrl.protocol==='https:';
 function html(res,contents,status=200){res.status(status).type('html').send(contents);}
-const loginPage=(error='')=>portalLogin(error,{emailCode:supabaseSettings().ready});
+const loginPage=(error='')=>portalLogin(error,{auth0, emailCode:supabaseSettings().ready});
 const interactionPage=options=>interactionLogin({...options,emailCode:supabaseSettings().ready});
 function jsonRequest(req){return Boolean(req.is('application/json')||req.get('accept')?.includes('application/json'));}
 function requestError(req,res,title,message,status){
@@ -200,6 +201,7 @@ async function finishPortalLogin(req,res,userId,credential={}){
   await deleteDashboardSession(cookies(req).hb_portal);
   setPortalCookie(res,token);return true;
 }
+const auth0=installAuth0(app,{issuer:ISSUER,cookies,rateLimit,finishPortalLogin,recordSecurityEvent});
 installPasskeyRoutes(app,{issuerUrl,originGuard,requirePortal,csrfGuard,rateLimit,clearRateLimit,cookies,provider,finishPortalLogin});
 installSupabaseAuthRoutes(app,{issuerUrl,originGuard,requirePortal,csrfGuard,rateLimit,clearRateLimit,cookies,provider,finishPortalLogin,clearPortalCookie});
 app.get('/portal',requirePortal,async(req,res)=>renderPortal(req,res));

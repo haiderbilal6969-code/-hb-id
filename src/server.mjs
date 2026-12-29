@@ -18,6 +18,8 @@ import {installEmailAccountRoutes} from './enrollment.mjs';
 import {emailSettings} from './email.mjs';
 import {supabaseSettings} from './supabase-auth.mjs';
 import {installSupabaseAuthRoutes} from './email-auth.mjs';
+import {installSocialAuthRoutes,listSocialLinks} from './social-auth.mjs';
+import {socialProviders} from './social-provider.mjs';
 import {query} from './db.mjs';
 import {checkReadiness} from './readiness.mjs';
 
@@ -77,8 +79,8 @@ app.use(['/portal','/interaction'],express.json({limit:'64kb'}));
 app.use(express.static(new URL('../public/',import.meta.url).pathname,{fallthrough:true,maxAge:'1h'}));
 const secureCookie=issuerUrl.protocol==='https:';
 function html(res,contents,status=200){res.status(status).type('html').send(contents);}
-const loginPage=(error='')=>portalLogin(error,{auth0, emailCode:supabaseSettings().ready});
-const interactionPage=options=>interactionLogin({...options,emailCode:supabaseSettings().ready});
+const loginPage=(error='')=>portalLogin(error,{auth0, emailCode:supabaseSettings().ready, social:socialProviders()});
+const interactionPage=options=>interactionLogin({...options,emailCode:supabaseSettings().ready, social:socialProviders()});
 function jsonRequest(req){return Boolean(req.is('application/json')||req.get('accept')?.includes('application/json'));}
 function requestError(req,res,title,message,status){
   if(jsonRequest(req))return res.status(status).json({error:message});
@@ -144,16 +146,16 @@ function validRedirect(input){
 }
 async function renderPortal(req,res,{message='',error='',created=null,view}={}){
   const session=req.portalSession;
-  const [apps,users,passkeys,sessions,connections,pass,events]=await Promise.all([
+  const [apps,users,passkeys,sessions,connections,pass,events,socialLinks]=await Promise.all([
     session.is_admin?listClients():[],session.is_admin?listUsers():[],listPasskeys(session.id),
-    listPortalSessions(session.id,cookies(req).hb_portal),listAuthorizedApps(session.id),getWalletPass(session.id),listSecurityEvents(session.id)]);
+    listPortalSessions(session.id,cookies(req).hb_portal),listAuthorizedApps(session.id),getWalletPass(session.id),listSecurityEvents(session.id),listSocialLinks(session.id)]);
   const results={'profile-saved':'Your profile has been saved.','session-revoked':'That portal session has been signed out.',
     'app-disconnected':'Website permission removed. It will need your consent again.','passkey-added':'Your passkey is ready. Use it next time you sign in.',
     'passkey-removed':'Passkey removed from HB ID.'};
   const selected=view||req.path.split('/')[2]||'overview';
   res.set('Cache-Control','no-store');
   html(res,portal({session,apps,users,passkeys,sessions,connections,pass,events,created,issuer:ISSUER,view:selected,
-    mailConfigured:emailSettings().ready,emailCodeConfigured:supabaseSettings().ready,message:message||results[req.query.result]||'',error:error||(req.query.result==='password-incorrect'?'Your current password is incorrect.':'')}));
+    mailConfigured:emailSettings().ready,emailCodeConfigured:supabaseSettings().ready,social:socialProviders(),socialLinks,message:message||results[req.query.result]||'',error:error||(req.query.result==='password-incorrect'?'Your current password is incorrect.':'')}));
 }
 app.get('/healthz', (_req,res)=>res.status(200).json({ok:true,ready:ownerReady,authentication:{emailCode:supabaseSettings().ready}}));
 app.get('/readyz', async(_req,res)=>{
@@ -204,6 +206,7 @@ async function finishPortalLogin(req,res,userId,credential={}){
 const auth0=installAuth0(app,{issuer:ISSUER,cookies,rateLimit,finishPortalLogin,recordSecurityEvent});
 installPasskeyRoutes(app,{issuerUrl,originGuard,requirePortal,csrfGuard,rateLimit,clearRateLimit,cookies,provider,finishPortalLogin});
 installSupabaseAuthRoutes(app,{issuerUrl,originGuard,requirePortal,csrfGuard,rateLimit,clearRateLimit,cookies,provider,finishPortalLogin,clearPortalCookie});
+installSocialAuthRoutes(app,{issuerUrl,originGuard,requirePortal,csrfGuard,rateLimit,clearRateLimit,cookies,provider,finishPortalLogin,clearPortalCookie});
 app.get('/portal',requirePortal,async(req,res)=>renderPortal(req,res));
 app.get(['/portal/apps','/portal/members'],requirePortal,requireAdmin,async(req,res)=>renderPortal(req,res));
 app.get(['/portal/security','/portal/profile','/portal/connections'],requirePortal,async(req,res)=>renderPortal(req,res));
